@@ -62,6 +62,8 @@ def build_parser() -> argparse.ArgumentParser:
     logs_parser = subparsers.add_parser("logs", help="Query recent journalctl logs")
     logs_parser.add_argument("-n", "--lines", type=int, default=20, help="Number of log lines")
     logs_parser.add_argument("-u", "--unit", type=str, default=None, help="Filter by systemd unit")
+    logs_parser.add_argument("-p", "--priority", type=str, default=None, help="Filter by syslog/journal priority (e.g. err, warning)")
+    logs_parser.add_argument("--since", type=str, default=None, help="Show entries since time spec (e.g. '10 min ago', today)")
     logs_parser.add_argument("--json", action="store_true", help="Output logs as JSON")
 
     snap_parser = subparsers.add_parser("snap", help="Capture current CPU, RAM, and GPU state")
@@ -101,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "logs":
-        entries = read_journal_logs(lines=args.lines, unit=args.unit)
+        entries = read_journal_logs(lines=args.lines, unit=args.unit, priority=args.priority, since=args.since,)
         if args.json:
             print(json.dumps(entries_to_dicts(entries), indent=2))
         elif entries:
