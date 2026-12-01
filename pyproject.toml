@@ -1,0 +1,19 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "syspulse"
+version = "0.1.0"
+description = "System log and snapshot CLI"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+syspulse = "syspulse.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/syspulse"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
