@@ -7,6 +7,7 @@ import time
 
 from syspulse.logs import entries_to_dicts, read_journal_logs
 from syspulse.snapshot import SystemSnapshot, collect_snapshot
+from syspulse.status import StatusThresholds, evaluate_status
 
 
 def format_snapshot(snap: SystemSnapshot) -> str:
@@ -75,6 +76,12 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="SECONDS",
         help="Continuously refresh snapshot every SECONDS (must be > 0)",
     )
+
+    status_parser = subparsers.add_parser("status", help="Check system health against thresholds")
+    status_parser.add_argument("--max-load", type=float, default=4.0, help="Max 1m load average (default: 4.0)")
+    status_parser.add_argument("--min-mem-pct", type=float, default=15.0, help="Minimum available RAM %% (default: 15.0)")
+    status_parser.add_argument("--max-gpu-mem-pct", type=float, default=90.0, help="Max GPU VRAM %% (default: 90.0)")
+    status_parser.add_argument("--json", action="store_true", help="Output status report as JSON")
     return parser
 
 
@@ -101,6 +108,25 @@ def main(argv: list[str] | None = None) -> int:
         snap = collect_snapshot()
         print(render_snapshot(snap, as_json=args.json))
         return 0
+
+    if args.command == "status":
+        thresholds = StatusThresholds(
+            max_load_1m=args.max_load,
+            min_avail_mem_pct=args.min_mem_pct,
+            max_gpu_mem_pct=args.max_gpu_mem_pct,
+        )
+        snap = collect_snapshot()
+        report = evaluate_status(snap, thresholds)
+        if args.json:
+            print(json.dumps(report.to_dict(), indent=2))
+        else:
+            if report.healthy:
+                print("Status: healthy")
+            else:
+                print("Status: warnings")
+            for warning in report.warnings:
+                print(f"  - {warning}")
+        return 0 if report.healthy else 1
 
     if args.command == "logs":
         entries = read_journal_logs(lines=args.lines, unit=args.unit, priority=args.priority, since=args.since,)
