@@ -7,6 +7,8 @@
 - **`syspulse snap`**: Captures CPU load averages (`1m`/`5m`/`15m`), available/total RAM (MiB), and NVIDIA GPU telemetry (`nvidia-smi` fallback-safe). Supports `--json` and continuous `--watch <SECONDS>` refresh mode.
 - **`syspulse logs`**: Queries recent `journalctl` entries in `short-iso` format, parsing structured fields (`timestamp`, `host`, `message`) with raw-line fallback. Supports filtering by line count (`-n`), systemd unit (`-u`), priority (`-p`/`--priority`), time window (`--since`), and `--json`.
 - **`syspulse status`**: Evaluates system load, available RAM %, and GPU VRAM % against configurable thresholds (`--max-load`, `--min-mem-pct`, `--max-gpu-mem-pct`), returning UNIX exit code `0` when healthy and `1` when warnings trigger. Also supports `--json` and `--watch <SECONDS>`.
+- **`syspulse ui`**: Launches an interactive Textual terminal UI displaying live health status, CPU/RAM/GPU cards, and filterable `journalctl` logs.
+- **`syspulse gui`**: Launches the native GTK4 / Libadwaita Linux desktop GUI with live progress-bar metric cards, pause/resume polling, and filterable journal logs.
 
 ## Setup & Installation
 
@@ -35,6 +37,43 @@ syspulse status
 syspulse status --max-load 4.0 --min-mem-pct 15.0 --max-gpu-mem-pct 90.0
 syspulse status --watch 2
 syspulse status --json
+
+# Interactive terminal UI
+syspulse ui
+syspulse ui --interval 1.0 --lines 50 --max-load 6.0
+```
+
+## Interactive UI (`syspulse ui`)
+
+Flags:
+- `--interval SECONDS`: Metric refresh interval in seconds (must be `> 0`, default: `1.5`)
+- `--lines N`: Number of journal log lines to fetch (must be `> 0`, default: `40`)
+- `--max-load`, `--min-mem-pct`, `--max-gpu-mem-pct`: Health warning thresholds (same defaults as `syspulse status`)
+
+Keybindings:
+- `q`: Quit
+- `r`: Refresh metrics and logs immediately
+- `/`: Focus the systemd unit filter input (`Enter` applies the filter)
+
+## Desktop GUI & Linux Packaging (`syspulse gui`)
+
+Requires system GTK4, Libadwaita, and PyGObject (`gtk4`, `libadwaita`, `python-gobject` on Arch Linux):
+
+```fish
+# Launch the native desktop GUI
+syspulse gui
+syspulse gui --interval 1.5 --lines 40 --max-load 6.0
+```
+
+Shortcuts:
+- `Ctrl+R`: Refresh metrics and logs
+- `Ctrl+F`: Focus systemd unit filter (`Enter` applies)
+- `Ctrl+Q`: Quit
+
+To build and install system-wide on Arch Linux:
+```fish
+cd packaging/arch
+makepkg -si
 ```
 
 ## Running Tests
@@ -50,15 +89,22 @@ pytest
 ```text
 syspulse/
 ├── AGENTS.md              # Delegation boundaries & coding rules
+├── packaging/
+│   ├── arch/PKGBUILD      # Arch Linux package definition
+│   └── linux/             # Freedesktop .desktop entry & PNG app icon
 ├── pyproject.toml         # Package metadata & CLI entry point
 ├── src/syspulse/
 │   ├── cli.py             # Argument parsing, watch loops, & output formatting
+│   ├── gui.py             # Native GTK4/Libadwaita desktop GUI
 │   ├── logs.py            # journalctl query builder & log parser
 │   ├── snapshot.py        # /proc load/RAM & nvidia-smi snapshot collector
-│   └── status.py          # Threshold definitions & health evaluation
+│   ├── status.py          # Threshold definitions & health evaluation
+│   └── tui.py             # Textual interactive terminal UI
 └── tests/
+    ├── test_gui.py
     ├── test_logs_and_cli.py
     ├── test_snapshot.py
     ├── test_status.py
+    ├── test_tui.py
     └── test_watch.py
 ```

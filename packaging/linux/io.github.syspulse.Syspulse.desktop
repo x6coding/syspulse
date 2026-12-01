@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Syspulse
+GenericName=System Monitor
+Comment=Inspect CPU, RAM, GPU telemetry, health thresholds, and systemd journal logs
+Exec=syspulse gui
+Icon=io.github.syspulse.Syspulse
+Terminal=false
+Categories=System;Monitor;
+Keywords=system;monitor;gpu;vram;journalctl;logs;cpu;memory;
+StartupNotify=true
+StartupWMClass=io.github.syspulse.Syspulse

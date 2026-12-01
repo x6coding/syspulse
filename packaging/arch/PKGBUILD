@@ -1,0 +1,37 @@
+# Maintainer: syspulse
+pkgname=syspulse
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Linux system hardware snapshot, health status, journalctl log viewer, TUI, and GTK4 GUI"
+arch=('any')
+url="https://github.com/syspulse/syspulse"
+license=('MIT')
+depends=(
+  'python>=3.12'
+  'python-textual'
+  'python-gobject'
+  'gtk4'
+  'libadwaita'
+)
+makedepends=(
+  'python-build'
+  'python-installer'
+  'python-hatchling'
+)
+optdepends=(
+  'nvidia-utils: NVIDIA GPU telemetry via nvidia-smi'
+)
+
+build() {
+  cd "${startdir}/../.."
+  python -m build --wheel --no-isolation --outdir "${srcdir}/dist"
+}
+
+package() {
+  cd "${startdir}/../.."
+  python -m installer --destdir="${pkgdir}" "${srcdir}"/dist/*.whl
+  install -Dm644 packaging/linux/io.github.syspulse.Syspulse.desktop \
+    "${pkgdir}/usr/share/applications/io.github.syspulse.Syspulse.desktop"
+  install -Dm644 packaging/linux/io.github.syspulse.Syspulse.png \
+    "${pkgdir}/usr/share/icons/hicolor/512x512/apps/io.github.syspulse.Syspulse.png"
+}

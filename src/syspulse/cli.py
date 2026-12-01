@@ -5,6 +5,7 @@ import math
 import sys
 import time
 
+from syspulse.gui import run_gui
 from syspulse.logs import entries_to_dicts, read_journal_logs
 from syspulse.snapshot import SystemSnapshot, collect_snapshot
 from syspulse.status import StatusReport, StatusThresholds, evaluate_status
@@ -136,8 +137,29 @@ def build_parser() -> argparse.ArgumentParser:
         "--lines",
         type=int,
         default=40,
-        help="Number of journal lines to show (default: 40)",
+        help="Number of journal lines to show (must be > 0, default: 40)",
     )
+    ui_parser.add_argument("--max-load", type=float, default=4.0, help="Max 1m load average (default: 4.0)")
+    ui_parser.add_argument("--min-mem-pct", type=float, default=15.0, help="Minimum available RAM %% (default: 15.0)")
+    ui_parser.add_argument("--max-gpu-mem-pct", type=float, default=90.0, help="Max GPU VRAM %% (default: 90.0)")
+
+    gui_parser = subparsers.add_parser("gui", help="Launch the native GTK4/Libadwaita desktop GUI")
+    gui_parser.add_argument(
+        "--interval",
+        type=float,
+        default=1.5,
+        metavar="SECONDS",
+        help="Refresh metrics every SECONDS (must be > 0, default: 1.5)",
+    )
+    gui_parser.add_argument(
+        "--lines",
+        type=int,
+        default=40,
+        help="Number of journal lines to show (must be > 0, default: 40)",
+    )
+    gui_parser.add_argument("--max-load", type=float, default=4.0, help="Max 1m load average (default: 4.0)")
+    gui_parser.add_argument("--min-mem-pct", type=float, default=15.0, help="Minimum available RAM %% (default: 15.0)")
+    gui_parser.add_argument("--max-gpu-mem-pct", type=float, default=90.0, help="Max GPU VRAM %% (default: 90.0)")
     return parser
 
 
@@ -199,14 +221,27 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  - {warning}")
         return 0 if report.healthy else 1
 
-    if args.command == "ui":
+    if args.command in ("ui", "gui"):
         if not math.isfinite(args.interval) or args.interval <= 0:
             print(
                 f"error: --interval must be a positive finite number (got {args.interval})",
                 file=sys.stderr,
             )
             return 2
-        return run_tui(interval=args.interval, lines=args.lines)
+        if args.lines <= 0:
+            print(
+                f"error: --lines must be a positive integer (got {args.lines})",
+                file=sys.stderr,
+            )
+            return 2
+        thresholds = StatusThresholds(
+            max_load_1m=args.max_load,
+            min_avail_mem_pct=args.min_mem_pct,
+            max_gpu_mem_pct=args.max_gpu_mem_pct,
+        )
+        if args.command == "gui":
+            return run_gui(interval=args.interval, lines=args.lines, thresholds=thresholds)
+        return run_tui(interval=args.interval, lines=args.lines, thresholds=thresholds)
 
     if args.command == "logs":
         entries = read_journal_logs(lines=args.lines, unit=args.unit, priority=args.priority, since=args.since,)
