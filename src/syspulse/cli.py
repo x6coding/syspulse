@@ -8,6 +8,7 @@ import time
 from syspulse.logs import entries_to_dicts, read_journal_logs
 from syspulse.snapshot import SystemSnapshot, collect_snapshot
 from syspulse.status import StatusReport, StatusThresholds, evaluate_status
+from syspulse.tui import run_tui
 
 
 def format_snapshot(snap: SystemSnapshot) -> str:
@@ -123,6 +124,20 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="SECONDS",
         help="Continuously refresh status every SECONDS (must be > 0)",
     )
+    ui_parser = subparsers.add_parser("ui", help="Launch the interactive terminal UI")
+    ui_parser.add_argument(
+        "--interval",
+        type=float,
+        default=1.5,
+        metavar="SECONDS",
+        help="Refresh metrics every SECONDS (must be > 0, default: 1.5)",
+    )
+    ui_parser.add_argument(
+        "--lines",
+        type=int,
+        default=40,
+        help="Number of journal lines to show (default: 40)",
+    )
     return parser
 
 
@@ -183,6 +198,15 @@ def main(argv: list[str] | None = None) -> int:
             for warning in report.warnings:
                 print(f"  - {warning}")
         return 0 if report.healthy else 1
+
+    if args.command == "ui":
+        if not math.isfinite(args.interval) or args.interval <= 0:
+            print(
+                f"error: --interval must be a positive finite number (got {args.interval})",
+                file=sys.stderr,
+            )
+            return 2
+        return run_tui(interval=args.interval, lines=args.lines)
 
     if args.command == "logs":
         entries = read_journal_logs(lines=args.lines, unit=args.unit, priority=args.priority, since=args.since,)

@@ -7,7 +7,7 @@ name = "syspulse"
 version = "0.1.0"
 description = "System log and snapshot CLI"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = ["textual>=8.0"]
 
 [project.scripts]
 syspulse = "syspulse.cli:main"
