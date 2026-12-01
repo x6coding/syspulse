@@ -21,15 +21,17 @@ makedepends=(
 optdepends=(
   'nvidia-utils: NVIDIA GPU telemetry via nvidia-smi'
 )
+source=("https://github.com/x6coding/syspulse/archive/refs/tags/v${pkgver}.tar.gz")
+sha256sums=('<sha256 of the v0.2.0 tarball>')
 
 build() {
-  cd "${startdir}/../.."
-  python -m build --wheel --no-isolation --outdir "${srcdir}/dist"
+  cd "${srcdir}"/syspulse-${pkgver}
+  python -m build --wheel --no-isolation --outdir dist
 }
 
 package() {
-  cd "${startdir}/../.."
-  python -m installer --destdir="${pkgdir}" "${srcdir}"/dist/*.whl
+  cd "${srcdir}"/syspulse-${pkgver}
+  python -m installer --destdir="${pkgdir}" dist/*.whl
   install -Dm644 packaging/linux/io.github.syspulse.Syspulse.desktop \
     "${pkgdir}/usr/share/applications/io.github.syspulse.Syspulse.desktop"
   install -Dm644 packaging/linux/io.github.syspulse.Syspulse.png \
