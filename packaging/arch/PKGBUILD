@@ -1,4 +1,4 @@
-# Maintainer: syspulse
+# Maintainer: x6coding
 pkgname=syspulse
 pkgver=0.2.0
 pkgrel=1
@@ -9,9 +9,6 @@ license=('MIT')
 depends=(
   'python>=3.12'
   'python-textual'
-  'python-gobject'
-  'gtk4'
-  'libadwaita'
 )
 makedepends=(
   'python-build'
@@ -19,10 +16,13 @@ makedepends=(
   'python-hatchling'
 )
 optdepends=(
+  'python-gobject: GTK4 desktop GUI (syspulse gui)'
+  'gtk4: GTK4 desktop GUI (syspulse gui)'
+  'libadwaita: GTK4 desktop GUI (syspulse gui)'
   'nvidia-utils: NVIDIA GPU telemetry via nvidia-smi'
 )
 source=("https://github.com/x6coding/syspulse/archive/refs/tags/v${pkgver}.tar.gz")
-sha256sums=('<sha256 of the v0.2.0 tarball>')
+sha256sums=('1ba016d38e8be480e52aa6a55fc514ff4433b3bdfb84c9f7815b8281e056e3f7')
 
 build() {
   cd "${srcdir}"/syspulse-${pkgver}
