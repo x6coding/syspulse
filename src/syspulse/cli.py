@@ -7,7 +7,7 @@ import time
 
 from syspulse.logs import entries_to_dicts, read_journal_logs
 from syspulse.snapshot import SystemSnapshot, collect_snapshot
-from syspulse.status import StatusThresholds, evaluate_status
+from syspulse.status import StatusReport, StatusThresholds, evaluate_status
 
 
 def format_snapshot(snap: SystemSnapshot) -> str:
@@ -53,6 +53,40 @@ def run_watch(
             return 0
 
 
+def format_status(report: StatusReport) -> str:
+    lines = [
+        f"Status: {'healthy' if report.healthy else 'warnings'}",
+        *report.warnings,
+    ]
+    lines.append(format_snapshot(report.snapshot))
+    return "\n".join(lines)
+
+
+def run_status_watch(
+    interval: float,
+    thresholds: StatusThresholds,
+    *,
+    sleep_fn: Callable[[float], object] | None = None,
+    collector: Callable[[], SystemSnapshot] | None = None,
+    emit: Callable[[str], object] | None = None,
+) -> int:
+    if not math.isfinite(interval) or interval <= 0:
+        raise ValueError(f"watch interval must be a positive number (got {interval})")
+
+    resolved_sleep = time.sleep if sleep_fn is None else sleep_fn
+    resolved_collector = collect_snapshot if collector is None else collector
+    resolved_emit = (lambda text: print(text, flush=True)) if emit is None else emit
+
+    while True:
+        try:
+            snap = resolved_collector()
+            report = evaluate_status(snap, thresholds)
+            resolved_emit(format_status(report))
+            resolved_sleep(interval)
+        except KeyboardInterrupt:
+            return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="syspulse",
@@ -82,6 +116,13 @@ def build_parser() -> argparse.ArgumentParser:
     status_parser.add_argument("--min-mem-pct", type=float, default=15.0, help="Minimum available RAM %% (default: 15.0)")
     status_parser.add_argument("--max-gpu-mem-pct", type=float, default=90.0, help="Max GPU VRAM %% (default: 90.0)")
     status_parser.add_argument("--json", action="store_true", help="Output status report as JSON")
+    status_parser.add_argument(
+        "--watch",
+        type=float,
+        default=None,
+        metavar="SECONDS",
+        help="Continuously refresh status every SECONDS (must be > 0)",
+    )
     return parser
 
 
@@ -115,6 +156,21 @@ def main(argv: list[str] | None = None) -> int:
             min_avail_mem_pct=args.min_mem_pct,
             max_gpu_mem_pct=args.max_gpu_mem_pct,
         )
+        if args.watch is not None:
+            if args.json:
+                print(
+                    "error: --watch cannot be combined with --json",
+                    file=sys.stderr,
+                )
+                return 2
+            if not math.isfinite(args.watch) or args.watch <= 0:
+                print(
+                    f"error: --watch interval must be a positive number (got {args.watch})",
+                    file=sys.stderr,
+                )
+                return 2
+            return run_status_watch(args.watch, thresholds)
+
         snap = collect_snapshot()
         report = evaluate_status(snap, thresholds)
         if args.json:

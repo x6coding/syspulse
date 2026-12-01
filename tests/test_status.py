@@ -1,6 +1,6 @@
 import json
 
-from syspulse.cli import main
+from syspulse.cli import main, run_status_watch
 from syspulse.snapshot import GpuSnapshot, SystemSnapshot
 from syspulse.status import StatusReport, StatusThresholds, evaluate_status
 
@@ -169,3 +169,75 @@ def test_cli_status_json_with_warnings(monkeypatch, capsys) -> None:
     assert data["healthy"] is False
     assert len(data["warnings"]) == 1
     assert "load 1m" in data["warnings"][0]
+
+
+def test_run_status_watch_loop_and_keyboard_interrupt() -> None:
+    ticks = 0
+    sleeps: list[float] = []
+    emitted: list[str] = []
+
+    def fake_sleep(seconds: float) -> None:
+        nonlocal ticks
+        sleeps.append(seconds)
+        ticks += 1
+        if ticks >= 2:
+            raise KeyboardInterrupt
+
+    code = run_status_watch(
+        1.5,
+        StatusThresholds(),
+        sleep_fn=fake_sleep,
+        collector=lambda: make_snap(),
+        emit=emitted.append,
+    )
+
+    assert code == 0
+    assert sleeps == [1.5, 1.5]
+    assert len(emitted) == 2
+    assert "Status: healthy" in emitted[0]
+    assert "Load (1m/5m/15m)" in emitted[0]
+
+
+def test_run_status_watch_emits_warnings() -> None:
+    emitted: list[str] = []
+
+    def fake_sleep(seconds: float) -> None:
+        raise KeyboardInterrupt
+
+    code = run_status_watch(
+        1.0,
+        StatusThresholds(max_load_1m=0.5),
+        sleep_fn=fake_sleep,
+        collector=lambda: make_snap(load_1m=9.0),
+        emit=emitted.append,
+    )
+
+    assert code == 0
+    assert "Status: warnings" in emitted[0]
+    assert "load 1m" in emitted[0]
+
+
+def test_cli_status_watch_rejects_non_positive_interval(capsys) -> None:
+    code = main(["status", "--watch", "0"])
+    captured = capsys.readouterr()
+
+    assert code == 2
+    assert "positive number" in captured.err
+    assert captured.out == ""
+
+
+def test_cli_status_watch_rejects_negative_interval(capsys) -> None:
+    code = main(["status", "--watch", "-3"])
+    captured = capsys.readouterr()
+
+    assert code == 2
+    assert "positive number" in captured.err
+
+
+def test_cli_status_watch_rejects_json(capsys) -> None:
+    code = main(["status", "--watch", "2", "--json"])
+    captured = capsys.readouterr()
+
+    assert code == 2
+    assert "--watch cannot be combined with --json" in captured.err
+    assert captured.out == ""
